@@ -81,6 +81,32 @@ router.put('/:id/score', auth, async (req, res) => {
 
     await match.save();
 
+    // Auto-update bracket if both semis are completed
+    if (match.round === 'semi' && match.isCompleted) {
+      const completedSemis = await Match.find({ category: match.category, round: 'semi', isCompleted: true })
+        .sort({ matchNumber: 1 });
+        
+      if (completedSemis.length === 2) {
+        // Update Final Match
+        const finalMatch = await Match.findOne({ category: match.category, round: 'final' });
+        if (finalMatch) {
+          finalMatch.team1 = completedSemis[0].winner;
+          finalMatch.team2 = completedSemis[1].winner;
+          await finalMatch.save();
+        }
+
+        // Update Third Place Match
+        const thirdMatch = await Match.findOne({ category: match.category, round: 'third_place' });
+        if (thirdMatch) {
+          const loser1 = completedSemis[0].team1.toString() === completedSemis[0].winner.toString() ? completedSemis[0].team2 : completedSemis[0].team1;
+          const loser2 = completedSemis[1].team1.toString() === completedSemis[1].winner.toString() ? completedSemis[1].team2 : completedSemis[1].team1;
+          thirdMatch.team1 = loser1;
+          thirdMatch.team2 = loser2;
+          await thirdMatch.save();
+        }
+      }
+    }
+
     const updated = await Match.findById(match._id)
       .populate('team1', 'name players group')
       .populate('team2', 'name players group')
@@ -106,6 +132,23 @@ router.put('/:id/reset', auth, async (req, res) => {
     match.winner = null;
 
     await match.save();
+
+    // If resetting a semi-final, clear the final and third place teams
+    if (match.round === 'semi') {
+      const finalMatch = await Match.findOne({ category: match.category, round: 'final' });
+      if (finalMatch && !finalMatch.isCompleted) {
+        finalMatch.team1 = null;
+        finalMatch.team2 = null;
+        await finalMatch.save();
+      }
+      
+      const thirdMatch = await Match.findOne({ category: match.category, round: 'third_place' });
+      if (thirdMatch && !thirdMatch.isCompleted) {
+        thirdMatch.team1 = null;
+        thirdMatch.team2 = null;
+        await thirdMatch.save();
+      }
+    }
 
     const updated = await Match.findById(match._id)
       .populate('team1', 'name players group')
