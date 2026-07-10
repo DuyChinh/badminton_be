@@ -7,12 +7,15 @@ const router = express.Router();
 // GET /api/matches - get all matches with filters
 router.get('/', async (req, res) => {
   try {
-    const { category, date, round, court } = req.query;
+    const { category, date, round, court, team } = req.query;
     const filter = {};
     if (category) filter.category = category;
     if (date) filter.date = date;
     if (round) filter.round = round;
     if (court) filter.court = parseInt(court);
+    if (team) {
+      filter.$or = [{ team1: team }, { team2: team }];
+    }
 
     const matches = await Match.find(filter)
       .populate('team1', 'name players group')
