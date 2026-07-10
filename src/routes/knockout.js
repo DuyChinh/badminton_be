@@ -99,8 +99,6 @@ router.post('/:category/generate', auth, async (req, res) => {
       court: 1,
       category,
       round: 'final',
-      team1: bracket.semi1.team1._id,
-      team2: bracket.semi2.team1._id,
     });
 
     // Create third place match (placeholder)
@@ -111,8 +109,6 @@ router.post('/:category/generate', auth, async (req, res) => {
       court: 2,
       category,
       round: 'third_place',
-      team1: bracket.semi1.team2._id,
-      team2: bracket.semi2.team2._id,
     });
 
     // Populate and return
@@ -198,6 +194,21 @@ router.put('/update-bracket/:category', auth, async (req, res) => {
     });
   } catch (error) {
     console.error('Update bracket error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+});
+
+// DELETE /api/knockout/:category/reset - delete knockout bracket
+router.delete('/:category/reset', auth, async (req, res) => {
+  try {
+    const { category } = req.params;
+    await Match.deleteMany({
+      category,
+      round: { $in: ['semi', 'final', 'third_place'] },
+    });
+    res.json({ message: 'Đã reset sơ đồ thi đấu' });
+  } catch (error) {
+    console.error('Reset bracket error:', error);
     res.status(500).json({ message: 'Lỗi server' });
   }
 });

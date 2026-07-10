@@ -51,8 +51,8 @@ router.put('/:id/score', auth, async (req, res) => {
 
     const { score1, score2, sets } = req.body;
 
-    // For BO3 matches (finals)
-    if (match.round === 'final' && sets && sets.length > 0) {
+    // For BO3 matches (knockout)
+    if (match.round !== 'group' && sets && sets.length > 0) {
       match.sets = sets;
       // Count sets won
       let setsWon1 = 0, setsWon2 = 0;
@@ -68,7 +68,7 @@ router.put('/:id/score', auth, async (req, res) => {
         match.winner = setsWon1 > setsWon2 ? match.team1 : match.team2;
       }
     } else {
-      // Single set (group stage / semi / third_place)
+      // Single set (group stage)
       if (score1 === null || score1 === undefined || score2 === null || score2 === undefined) {
         return res.status(400).json({ message: 'Vui lòng nhập tỉ số cho cả hai đội' });
       }
@@ -115,6 +115,26 @@ router.put('/:id/reset', auth, async (req, res) => {
     res.json(updated);
   } catch (error) {
     console.error('Reset score error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+});
+
+// PUT /api/matches/reset-all - reset all match scores (requires auth)
+router.put('/reset-all', auth, async (req, res) => {
+  try {
+    await Match.updateMany({}, {
+      $set: {
+        score1: null,
+        score2: null,
+        sets: [],
+        isCompleted: false,
+        winner: null
+      }
+    });
+
+    res.json({ message: 'Đã reset toàn bộ tỉ số' });
+  } catch (error) {
+    console.error('Reset all scores error:', error);
     res.status(500).json({ message: 'Lỗi server' });
   }
 });
