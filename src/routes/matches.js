@@ -81,27 +81,29 @@ router.put('/:id/score', auth, async (req, res) => {
 
     await match.save();
 
-    // Auto-update bracket if both semis are completed
+    // Auto-update bracket when any semi is completed
     if (match.round === 'semi' && match.isCompleted) {
-      const completedSemis = await Match.find({ category: match.category, round: 'semi', isCompleted: true })
+      const allSemis = await Match.find({ category: match.category, round: 'semi' })
         .sort({ matchNumber: 1 });
+      const semiIndex = allSemis.findIndex(s => s._id.toString() === match._id.toString());
         
-      if (completedSemis.length === 2) {
+      if (semiIndex !== -1) {
+        const winner = match.winner;
+        const loser = match.team1.toString() === match.winner.toString() ? match.team2 : match.team1;
+
         // Update Final Match
         const finalMatch = await Match.findOne({ category: match.category, round: 'final' });
         if (finalMatch) {
-          finalMatch.team1 = completedSemis[0].winner;
-          finalMatch.team2 = completedSemis[1].winner;
+          if (semiIndex === 0) finalMatch.team1 = winner;
+          else finalMatch.team2 = winner;
           await finalMatch.save();
         }
 
         // Update Third Place Match
         const thirdMatch = await Match.findOne({ category: match.category, round: 'third_place' });
         if (thirdMatch) {
-          const loser1 = completedSemis[0].team1.toString() === completedSemis[0].winner.toString() ? completedSemis[0].team2 : completedSemis[0].team1;
-          const loser2 = completedSemis[1].team1.toString() === completedSemis[1].winner.toString() ? completedSemis[1].team2 : completedSemis[1].team1;
-          thirdMatch.team1 = loser1;
-          thirdMatch.team2 = loser2;
+          if (semiIndex === 0) thirdMatch.team1 = loser;
+          else thirdMatch.team2 = loser;
           await thirdMatch.save();
         }
       }
@@ -133,20 +135,26 @@ router.put('/:id/reset', auth, async (req, res) => {
 
     await match.save();
 
-    // If resetting a semi-final, clear the final and third place teams
+    // If resetting a semi-final, clear the corresponding team in final and third place
     if (match.round === 'semi') {
-      const finalMatch = await Match.findOne({ category: match.category, round: 'final' });
-      if (finalMatch && !finalMatch.isCompleted) {
-        finalMatch.team1 = null;
-        finalMatch.team2 = null;
-        await finalMatch.save();
-      }
-      
-      const thirdMatch = await Match.findOne({ category: match.category, round: 'third_place' });
-      if (thirdMatch && !thirdMatch.isCompleted) {
-        thirdMatch.team1 = null;
-        thirdMatch.team2 = null;
-        await thirdMatch.save();
+      const allSemis = await Match.find({ category: match.category, round: 'semi' })
+        .sort({ matchNumber: 1 });
+      const semiIndex = allSemis.findIndex(s => s._id.toString() === match._id.toString());
+
+      if (semiIndex !== -1) {
+        const finalMatch = await Match.findOne({ category: match.category, round: 'final' });
+        if (finalMatch && !finalMatch.isCompleted) {
+          if (semiIndex === 0) finalMatch.team1 = null;
+          else finalMatch.team2 = null;
+          await finalMatch.save();
+        }
+        
+        const thirdMatch = await Match.findOne({ category: match.category, round: 'third_place' });
+        if (thirdMatch && !thirdMatch.isCompleted) {
+          if (semiIndex === 0) thirdMatch.team1 = null;
+          else thirdMatch.team2 = null;
+          await thirdMatch.save();
+        }
       }
     }
 
